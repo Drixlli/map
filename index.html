@@ -1,0 +1,570 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Transport Ireland — Map of Irish Transport Companies</title>
+<meta name="description" content="Interactive map of 3,499 transport companies across Ireland — bus, coach, rail, ferry, taxi, courier, freight and aviation. Tap to call or get directions.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🚌</text></svg>">
+<link rel="preconnect" href="https://unpkg.com">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css">
+<link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,600;9..144,700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --green:#0d5c3f; --green-dark:#083f2b; --gold:#d9a441; --paper:#f6f4ee; --ink:#141a17;
+    --muted:#6b756f; --line:#e2ded4; --card:#fffdf8; --shadow:0 10px 30px rgba(15,40,30,.12);
+    --bus:#0d5c3f; --ferry:#1d6fa5; --freight:#8a5a2b; --courier:#b03a48; --taxi:#c98a00; --rail:#5b4b8a; --air:#2b7d8c;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%;margin:0}
+  body{font-family:Inter,system-ui,-apple-system,Segoe UI,sans-serif;color:var(--ink);background:var(--paper);overflow:hidden}
+  .app{display:flex;height:100dvh;width:100%}
+  /* ---------- sidebar ---------- */
+  aside{width:392px;min-width:392px;height:100%;display:flex;flex-direction:column;background:var(--paper);border-right:1px solid var(--line);z-index:600;position:relative}
+  #closesidebar{display:none;position:absolute;right:12px;top:calc(12px + env(safe-area-inset-top));width:40px;height:40px;border:0;background:#eae7dd;border-radius:50%;font-size:21px;color:#5c6660;line-height:1;cursor:pointer;z-index:3}
+  @media (max-width:860px){ #closesidebar{display:block} }
+  .brand{padding:20px 22px 14px;border-bottom:1px solid var(--line)}
+  .brand .eyebrow{display:flex;align-items:center;gap:8px;font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--green);font-weight:600}
+  .flag{width:22px;height:14px;border-radius:2px;background:linear-gradient(90deg,#169b62 33%,#fff 33% 66%,#ff883e 66%);box-shadow:inset 0 0 0 1px rgba(0,0,0,.08)}
+  h1{font-family:Fraunces,Georgia,serif;font-size:26px;line-height:1.1;margin:8px 0 4px;letter-spacing:-.01em}
+  .sub{font-size:12.5px;color:var(--muted)}
+  .searchwrap{padding:14px 18px 8px}
+  .search{position:relative}
+  .search svg{position:absolute;left:13px;top:50%;transform:translateY(-50%);opacity:.5}
+  #q{width:100%;padding:12px 38px 12px 38px;border:1px solid var(--line);border-radius:11px;background:#fff;font:inherit;font-size:14px;outline:none;transition:.15s}
+  #q:focus{border-color:var(--green);box-shadow:0 0 0 3px rgba(13,92,63,.12)}
+  #clearq{position:absolute;right:8px;top:50%;transform:translateY(-50%);border:0;background:none;font-size:18px;color:var(--muted);cursor:pointer;display:none;padding:4px 8px;line-height:1}
+  .chips{display:flex;gap:7px;overflow-x:auto;padding:0;scrollbar-width:none;scroll-behavior:smooth;flex:1}
+  .chipbar{display:flex;align-items:center;gap:2px;padding:4px 14px 12px}
+  .chips::-webkit-scrollbar{display:none}
+  .chip{flex:0 0 auto;border:1px solid var(--line);background:#fff;border-radius:999px;padding:7px 12px;font-size:12px;font-weight:600;color:#3d4741;cursor:pointer;display:flex;align-items:center;gap:6px;white-space:nowrap;transition:.15s}
+  .chip .dot{width:8px;height:8px;border-radius:50%;background:var(--c,#0d5c3f)}
+  .chip .n{font-weight:500;color:#8b948e;font-size:11px}
+  .chipnav{flex:0 0 auto;width:22px;height:30px;border:0;background:transparent;color:#8b948e;font-size:18px;line-height:1;cursor:pointer;border-radius:6px}
+  .chipnav:hover{background:#eae7dd;color:var(--ink)}
+  @media (max-width:860px){ .chipnav{display:none} }
+  .chip:hover{border-color:#c9c4b8}
+  .chip.on{background:var(--ink);border-color:var(--ink);color:#fff}
+  .chip.on .n{color:#b9c0bb}
+  .seg{display:flex;background:#eae7dd;border-radius:10px;padding:3px;margin:0 18px 10px;gap:2px}
+  .seg button{flex:1;border:0;background:transparent;border-radius:8px;padding:7px 4px;font:inherit;font-size:11.5px;font-weight:600;color:#5c6660;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:5px}
+  .seg button .n{font-weight:500;color:#8b948e;font-size:10.5px}
+  .seg button.on{background:#fff;color:var(--ink);box-shadow:0 1px 3px rgba(20,26,23,.12)}
+  .seg button.on .n{color:var(--green)}
+  .seg button:hover:not(.on){color:var(--ink)}
+  .chkbtn{width:34px;height:34px;border-radius:50%;border:1.5px solid #cfc9bc;background:#fff;display:grid;place-items:center;color:#a8b0aa;cursor:pointer;transition:.12s;flex:0 0 auto}
+  .chkbtn:hover{border-color:var(--green);color:var(--green)}
+  .chkbtn.on{background:var(--green);border-color:var(--green);color:#fff}
+  .row.called .pin{opacity:.85}
+  .cdone{color:var(--green);font-weight:700}
+  .exportlink{display:block;margin:6px auto 0;border:0;background:none;font:inherit;font-size:10.5px;color:var(--green);text-decoration:underline;cursor:pointer}
+  .listbar{display:flex;align-items:center;justify-content:space-between;padding:8px 20px 6px;font-size:11.5px;color:var(--muted);letter-spacing:.02em}
+  .listbar b{color:var(--ink);font-weight:600}
+  .list{flex:1;overflow-y:auto;padding:2px 12px 24px;scroll-behavior:smooth}
+  .row{display:flex;gap:10px;align-items:flex-start;padding:12px 10px;border-radius:12px;cursor:pointer;border:1px solid transparent;transition:.12s}
+  .row:hover{background:#fff;border-color:var(--line)}
+  .row.active{background:#fff;border-color:var(--green);box-shadow:0 2px 10px rgba(13,92,63,.08)}
+  .pin{flex:0 0 auto;width:30px;height:30px;border-radius:9px;display:grid;place-items:center;font-size:13px;background:color-mix(in srgb,var(--c) 12%,white);color:var(--c);border:1px solid color-mix(in srgb,var(--c) 22%,white);margin-top:1px}
+  .rmain{flex:1;min-width:0}
+  .rname{font-size:13.5px;font-weight:600;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .rmeta{font-size:11.5px;color:var(--muted);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .racts{display:flex;gap:4px;flex:0 0 auto}
+  .rphone{display:inline-block;margin-top:5px;font-size:12.5px;font-weight:600;color:var(--green);text-decoration:none;font-variant-numeric:tabular-nums;letter-spacing:.01em}
+  .rphone:hover{text-decoration:underline}
+  .iconbtn{width:36px;height:36px;border-radius:10px;border:1px solid var(--line);background:#fff;display:grid;place-items:center;color:var(--ink);text-decoration:none;transition:.12s}
+  .iconbtn:hover{background:var(--green);color:#fff;border-color:var(--green)}
+  .iconbtn.call:hover{background:#1a7f4b;border-color:#1a7f4b}
+  .empty{padding:36px 20px;text-align:center;color:var(--muted);font-size:13px;line-height:1.5}
+  .loadmore{margin:14px auto 6px;display:block;width:calc(100% - 12px);padding:11px;border:1px solid var(--line);background:#fff;border-radius:10px;font:inherit;font-size:12px;font-weight:600;color:var(--green);cursor:pointer}
+  .loadmore:hover{background:#f1efe7}
+  .foot{padding:10px 20px 14px;border-top:1px solid var(--line);font-size:10.5px;color:#8b948e;line-height:1.45}
+  .foot b{color:#5c6660;font-weight:600}
+  /* ---------- map ---------- */
+  main{position:relative;flex:1;height:100%}
+  #map{position:absolute;inset:0;background:#dfe7e2}
+  .mapbar{position:absolute;left:16px;top:16px;z-index:500;display:flex;gap:8px;align-items:center;background:rgba(255,253,248,.94);backdrop-filter:blur(8px);border:1px solid var(--line);border-radius:12px;padding:8px 10px;box-shadow:var(--shadow);font-size:12px}
+  .mapbar .live{width:7px;height:7px;border-radius:50%;background:#169b62;box-shadow:0 0 0 3px rgba(22,155,98,.18)}
+  .btn{display:inline-flex;align-items:center;gap:7px;border:1px solid var(--line);background:#fff;border-radius:9px;padding:8px 11px;font:inherit;font-size:12px;font-weight:600;color:var(--ink);cursor:pointer;text-decoration:none}
+  .btn:hover{background:#f3f1ea}
+  .btn.primary{background:var(--green);border-color:var(--green);color:#fff}
+  .btn.primary:hover{background:var(--green-dark)}
+  .locate{position:absolute;right:16px;top:16px;z-index:500;width:40px;height:40px;border-radius:50%;background:#fff;border:1px solid var(--line);display:grid;place-items:center;cursor:pointer;box-shadow:var(--shadow)}
+  .locate:hover{background:#f3f1ea}
+  .legend{position:absolute;left:16px;bottom:16px;z-index:500;background:rgba(255,253,248,.94);backdrop-filter:blur(8px);border:1px solid var(--line);border-radius:11px;padding:9px 12px;box-shadow:var(--shadow);font-size:11px;display:flex;gap:12px;flex-wrap:wrap;max-width:calc(100% - 32px)}
+  .legend span{display:flex;align-items:center;gap:5px;color:#3d4741}
+  .legend i{width:8px;height:8px;border-radius:50%;display:block}
+  /* ---------- popup ---------- */
+  .leaflet-popup-content-wrapper{border-radius:14px;padding:0;overflow:hidden;box-shadow:0 16px 40px rgba(10,30,22,.22)}
+  .leaflet-popup-content{margin:0;width:300px !important;font-family:Inter,sans-serif}
+  .leaflet-popup-tip{box-shadow:none}
+  .pop{padding:0}
+  .pop .top{height:5px;background:var(--c,#0d5c3f)}
+  .pop .body{padding:14px 16px 15px}
+  .pop .cat{font-size:10px;letter-spacing:.1em;text-transform:uppercase;font-weight:700;color:var(--c,#0d5c3f)}
+  .pop h3{font-family:Fraunces,Georgia,serif;font-size:18px;line-height:1.2;margin:4px 0 6px;padding-right:16px}
+  .pop .addr{font-size:12px;color:var(--muted);line-height:1.45;margin-bottom:12px}
+  .pop .actions{display:flex;gap:8px}
+  .pop .actions .btn{flex:1;justify-content:center;padding:9px 8px;font-size:12px}
+  .pop .web{display:inline-block;margin-top:10px;font-size:11.5px;color:var(--green);text-decoration:none;font-weight:600}
+  .pop .web:hover{text-decoration:underline}
+  .pop .callbtn{display:flex;align-items:center;gap:11px;background:var(--green);color:#fff;text-decoration:none;border-radius:12px;padding:11px 13px;margin-bottom:8px;transition:.12s}
+  .pop .callbtn:hover{background:var(--green-dark)}
+  .pop .callbtn:active{transform:scale(.99)}
+  .pop .callbtn .num{font-size:16.5px;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:.01em;line-height:1.15}
+  .pop .callbtn .sub{display:block;font-size:9.5px;font-weight:700;opacity:.95;letter-spacing:.09em;text-transform:uppercase;margin-top:2px}
+  .pop .callbtn svg{flex:0 0 auto;opacity:.95}
+  .pop .dirbtn{display:flex;align-items:center;justify-content:center;gap:6px;border:1px solid var(--line);border-radius:12px;padding:12px;font-size:12.5px;font-weight:600;color:var(--ink);text-decoration:none}
+  .pop .dirbtn:hover{background:#f3f1ea}
+  .pop .intl{margin-top:9px;font-size:11px;color:#5c6660;display:flex;align-items:center;gap:6px;flex-wrap:wrap;line-height:1.4}
+  .pop .intl b{color:#3d4741;font-weight:600;font-variant-numeric:tabular-nums}
+  .pop .copy{border:1px solid var(--line);background:#fff;border-radius:7px;padding:5px 10px;font:inherit;font-size:10.5px;font-weight:600;color:var(--green);cursor:pointer;min-height:28px}
+  .pop .copy:hover{background:#f3f1ea}
+  .pop .statusbtn{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;margin-top:9px;padding:10px;border-radius:11px;border:1px dashed #cfc9bc;background:#fff;font:inherit;font-size:11.5px;font-weight:600;color:#5c6660;cursor:pointer;transition:.12s}
+  .pop .statusbtn:hover{border-color:var(--green);color:var(--green)}
+  .pop .statusbtn.on{border-style:solid;border-color:#bfe0cd;background:#eef7f1;color:var(--green)}
+  /* ---------- mobile call sheet ---------- */
+  .sheet{display:none;position:fixed;left:0;right:0;bottom:0;z-index:1200;background:var(--card);border-radius:20px 20px 0 0;
+    box-shadow:0 -14px 44px rgba(10,30,22,.28);transform:translateY(112%);transition:transform .3s cubic-bezier(.2,.85,.25,1);
+    padding-bottom:calc(16px + env(safe-area-inset-bottom));max-height:80dvh;overflow-y:auto;touch-action:pan-y}
+  .sheet.on{transform:translateY(0)}
+  .sheet .grab{width:40px;height:4px;border-radius:99px;background:#d8d3c7;margin:8px auto 2px}
+  .sheet .sheetclose{position:absolute;right:10px;top:14px;width:40px;height:40px;border:0;background:#f1efe7;border-radius:50%;font-size:20px;color:#5c6660;line-height:1;cursor:pointer;z-index:2}
+  .sheet .pop .body{padding:8px 18px 4px}
+  .sheet .pop h3{font-size:21px;padding-right:36px}
+  .sheet .sheetwrap{max-width:560px;margin:0 auto}
+  @media (max-width:860px){ .sheet{display:block} }
+  @media (min-width:861px){ .sheet{display:none !important} }
+  /* ---------- mobile ---------- */
+  .mobilebar{display:none}
+  @media (max-width:860px){
+    aside{display:none;position:fixed;inset:0;width:100%;min-width:0;z-index:900;border:0}
+    aside.open{display:flex}
+    main{height:100dvh}
+    .mobilebar{display:flex;position:absolute;left:12px;right:12px;top:12px;z-index:500;gap:8px;align-items:center}
+    .mobilebar .search{flex:1}
+    .mobilebar #q{padding:11px 34px 11px 36px;box-shadow:var(--shadow);border-radius:11px}
+    .listbtn{width:42px;height:42px;border-radius:11px;background:var(--ink);color:#fff;border:0;display:grid;place-items:center;box-shadow:var(--shadow)}
+    .legend{display:none}
+    .mapbar{display:none}
+    .locate{top:auto;bottom:20px;right:14px;width:44px;height:44px}
+    aside .brand{padding-top:calc(14px + env(safe-area-inset-top))}
+  }
+  @media (max-width:860px){ .app.aslist main{display:none} }
+</style>
+</head>
+<body>
+<div class="app" id="app">
+  <aside id="sidebar">
+    <button id="closesidebar" aria-label="Close list">×</button>
+    <div class="brand">
+      <div class="eyebrow"><span class="flag"></span> Transport Ireland</div>
+      <h1>The transport map of Ireland</h1>
+      <div class="sub" id="subline">Bus, coach, rail, ferry, taxi, courier &amp; freight companies</div>
+    </div>
+    <div class="searchwrap">
+      <div class="search">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        <input id="q" type="search" placeholder="Search company, town or county…" autocomplete="off">
+        <button id="clearq" aria-label="Clear search">×</button>
+      </div>
+    </div>
+    <div class="chipbar"><button class="chipnav" id="chL" aria-label="Scroll categories left">‹</button><div class="chips" id="chips"></div><button class="chipnav" id="chR" aria-label="Scroll categories right">›</button></div>
+    <div class="seg" id="seg" role="tablist" aria-label="Call status filter">
+      <button data-call="all" class="on" role="tab">All <span class="n" id="nAll">0</span></button>
+      <button data-call="todo" role="tab">To call <span class="n" id="nTodo">0</span></button>
+      <button data-call="done" role="tab">Called <span class="n" id="nDone">0</span></button>
+    </div>
+    <div class="listbar"><span><b id="count">0</b> companies shown</span><span id="sortlabel">A–Z</span></div>
+    <div class="list" id="list"></div>
+    <div class="foot"><b>3,499 companies</b> · Bus, coach, rail, ferry, taxi, courier, freight &amp; aviation.<br>Sources: Golden Pages listings, gov.ie Free Travel Scheme operators, operator websites. Details can change — confirm before travelling.<br><button class="exportlink" id="exportCsv">Export called list (.csv)</button></div>
+  </aside>
+
+  <main>
+    <div class="mobilebar">
+      <div class="search">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="position:absolute;left:12px;top:50%;transform:translateY(-50%);opacity:.5"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        <input id="q2" type="search" placeholder="Search Ireland’s transport companies…" autocomplete="off">
+      </div>
+      <button class="listbtn" id="openlist" aria-label="Show list">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>
+      </button>
+    </div>
+    <div id="map"></div>
+    <div class="mapbar"><span class="live"></span><span id="mapcount">Loading…</span><span style="color:#c9c4b8">|</span><span>Tap a pin to call or navigate</span></div>
+    <button class="locate" id="locate" title="Find transport near me" aria-label="Find transport near me">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>
+    </button>
+    <div class="legend" id="legend"></div>
+  </main>
+</div>
+
+<div class="sheet" id="sheet" role="dialog" aria-label="Company details">
+  <div class="grab" id="grab"></div>
+  <button class="sheetclose" id="sheetclose" aria-label="Close details">×</button>
+  <div class="sheetwrap" id="sheetbody"></div>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
+<script src="data.js"></script>
+<script>
+(function(){
+  "use strict";
+  if (typeof COMPANIES === "undefined") { document.getElementById("map").innerHTML = "<p style='padding:30px;font:14px Inter,sans-serif'>data.js not found — run the build script first.</p>"; return; }
+
+  var CATS = [
+    {k:"Bus & Coach", c:"#0d5c3f", icon:"🚌"},
+    {k:"Rail & Tram", c:"#5b4b8a", icon:"🚆"},
+    {k:"Ferry", c:"#1d6fa5", icon:"⛴️"},
+    {k:"Taxi", c:"#c98a00", icon:"🚕"},
+    {k:"Chauffeur & Limousine", c:"#8a6d3b", icon:"🚗"},
+    {k:"Courier & Parcel", c:"#b03a48", icon:"📦"},
+    {k:"Freight & Logistics", c:"#8a5a2b", icon:"🚛"},
+    {k:"Airport & Airline", c:"#2b7d8c", icon:"✈️"}
+  ];
+  var CATMAP = {}; CATS.forEach(function(c){ CATMAP[c.k]=c; });
+  function catInfo(k){ return CATMAP[k] || {k:k,c:"#0d5c3f",icon:"•"}; }
+
+  var map = L.map("map",{zoomControl:false,minZoom:6,maxZoom:18,worldCopyJump:false,
+    maxBounds:[[51.0,-11.4],[55.8,-4.8]],maxBoundsViscosity:0.8}).setView([53.42,-8.05],7);
+  L.control.zoom({position:"bottomright"}).addTo(map);
+  L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{
+    attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+    maxZoom:19
+  }).addTo(map);
+  L.control.scale({imperial:false,position:"bottomleft"}).addTo(map);
+
+  var cluster = L.markerClusterGroup({
+    showCoverageOnHover:false, spiderfyOnMaxZoom:true, maxClusterRadius:44,
+    iconCreateFunction:function(cl){
+      var n=cl.getChildCount(), size = n<10?34:n<100?40:46;
+      return L.divIcon({html:'<div style="width:'+size+'px;height:'+size+'px;border-radius:50%;background:#0d5c3f;color:#fff;display:flex;align-items:center;justify-content:center;font:600 '+(n<100?13:12)+'px Inter,sans-serif;box-shadow:0 4px 14px rgba(8,63,43,.35);border:3px solid rgba(255,255,255,.9)">'+n+'</div>',className:"",iconSize:[size,size]});
+    }
+  }).addTo(map);
+
+  var markers={}, active=null, shown=[];
+  // ---- call tracker (saved in this browser) ----
+  var STORE="ti_calls_v1", storageOK=true;
+  function ckey(x){ return (x.tel||"")+"|"+(x.name||"").toLowerCase().replace(/[^a-z0-9]/g,"").slice(0,28); }
+  var calls=(function(){ try{ return JSON.parse(localStorage.getItem(STORE)||"{}")||{}; }catch(e){ storageOK=false; return {}; } })();
+  function saveCalls(){ try{ localStorage.setItem(STORE, JSON.stringify(calls)); }catch(e){ storageOK=false; } }
+  function isCalled(x){ return !!calls[ckey(x)]; }
+  function setCalled(x,v){ var k=ckey(x); if(v){ calls[k]=Date.now(); } else { delete calls[k]; } saveCalls(); }
+  function fmtDate(ts){ try{ return new Date(ts).toLocaleDateString("en-IE",{day:"numeric",month:"short"}); }catch(e){ return ""; } }
+  function syncStatusBtns(x){
+    var v=isCalled(x);
+    document.querySelectorAll('.statusbtn[data-i="'+x._i+'"]').forEach(function(b){
+      b.classList.toggle("on",v); b.setAttribute("aria-pressed",v);
+      b.textContent=v?("✓ Called "+fmtDate(calls[ckey(x)])+" · tap to undo"):"Mark as called";
+    });
+  }
+  var byKey={}; COMPANIES.forEach(function(x){ byKey[ckey(x)]=x; });
+  function isPhone(){ return window.matchMedia("(max-width:860px)").matches; }
+  var sheet=document.getElementById("sheet");
+  function openSheet(x){
+    document.getElementById("sheetbody").innerHTML=cardHTML(x);
+    sheet.classList.add("on");
+  }
+  function closeSheet(){ sheet.classList.remove("on"); }
+  document.getElementById("sheetclose").addEventListener("click",closeSheet);
+  // drag the handle down to dismiss
+  (function(){
+    var grab=document.getElementById("grab"), gy=null;
+    grab.addEventListener("touchstart",function(e){ gy=e.touches[0].clientY; sheet.style.transition="none"; },{passive:true});
+    grab.addEventListener("touchmove",function(e){ if(gy===null) return; var dy=Math.max(0,e.touches[0].clientY-gy); sheet.style.transform="translateY("+dy+"px)"; },{passive:true});
+    grab.addEventListener("touchend",function(e){
+      var dy=gy===null?0:Math.max(0,(e.changedTouches[0].clientY-gy));
+      sheet.style.transition=""; sheet.style.transform="";
+      if(dy>70) closeSheet();
+      gy=null;
+    });
+  })();
+  map.on("click",closeSheet);
+  function pinIcon(cat){
+    var c=catInfo(cat).c;
+    return L.divIcon({className:"",iconSize:[30,38],iconAnchor:[15,36],popupAnchor:[0,-34],
+      html:'<svg width="30" height="38" viewBox="0 0 30 38"><path d="M15 0C6.7 0 0 6.6 0 14.8 0 26 15 38 15 38s15-12 15-23.2C30 6.6 23.3 0 15 0z" fill="'+c+'"/><circle cx="15" cy="14.5" r="5.6" fill="#fff"/></svg>'});
+  }
+  function esc(s){ return String(s||"").replace(/[&<>"']/g,function(m){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[m];}); }
+  function telHref(p){ var d=String(p||"").replace(/[^\d+]/g,""); if(d.indexOf("00")===0) return "+"+d.slice(2); return d; }
+  function mapsHref(x){
+    var dest = x.name + (x.addr? ", "+x.addr : "") + ", Ireland";
+    return "https://www.google.com/maps/dir/?api=1&destination=" + encodeURIComponent(dest);
+  }
+  function dispAddr(x){
+    var a = String(x.addr||"").replace(/\s+/g," ").trim();
+    a = a.replace(/\b[AC-FHKNPRTV-Y]\d{2}\s?[AC-FHKNPRTV-Y0-9]{4}\b/ig,"").trim();
+    if(x.county){ try{ a = a.replace(new RegExp("[, ]*(Co\\.?|County)\\s+"+x.county.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")+"\\s*$","i"),"").trim(); }catch(e){} }
+    a = a.replace(/[\s,;|-]+$/,"");
+    return a;
+  }
+
+  function addrHTML(x){
+    var a=dispAddr(x), t=(x.town||"")+(x.county?", Co. "+x.county:"");
+    var hasTown = x.town && a.toLowerCase().indexOf(String(x.town).toLowerCase())>=0;
+    var html = a? esc(a) : "";
+    if(t && !hasTown) html += (html?'<br>':'')+'<b style="color:#3d4741;font-weight:600">'+esc(t)+'</b>';
+    if(x.eircode) html += '<br><span style="font-family:ui-monospace,monospace;font-size:11px">'+esc(x.eircode)+'</span>';
+    return html;
+  }
+
+  function cardHTML(x){
+    var c=catInfo(x.cat), ph=x.phone||"", tel=x.tel||telHref(ph);
+    return '<div class="pop" style="--c:'+c.c+'"><div class="top"></div><div class="body">'+
+      '<div class="cat">'+esc(x.cat)+(x.sub?" · "+esc(x.sub):"")+'</div>'+
+      '<h3>'+esc(x.name)+'</h3>'+
+      '<div class="addr">'+addrHTML(x)+'</div>'+
+      (ph?'<a class="callbtn" data-ci="'+x._i+'" href="tel:'+esc(tel)+'" aria-label="Call '+esc(x.name)+' on '+esc(ph)+'">'+
+          '<svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M6.6 10.8c1.4 2.8 3.8 5.1 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.1.4 2.3.6 3.6.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1C10.6 21 3 13.4 3 4c0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.2.2 2.4.6 3.6.1.4 0 .7-.2 1l-2.3 2.2z"/></svg>'+
+          '<span><span class="num">'+esc(ph)+'</span><span class="sub">'+esc(x.pkind||'Tap to call')+'</span></span>'+
+        '</a>':'')+
+      '<a class="dirbtn" href="'+mapsHref(x)+'" target="_blank" rel="noopener">Directions in Google Maps →</a>'+
+      '<button class="statusbtn'+(isCalled(x)?' on':'')+'" data-i="'+x._i+'" aria-pressed="'+isCalled(x)+'">'+
+        (isCalled(x)?'✓ Called '+fmtDate(calls[ckey(x)])+' · tap to undo':'Mark as called')+
+      '</button>'+
+      (x.intl?'<div class="intl">From abroad <b>'+esc(x.intl)+'</b><button class="copy" data-copy="'+esc(x.intl)+'">Copy</button></div>':'')+
+      (x.web?'<a class="web" href="'+esc(x.web)+'" target="_blank" rel="noopener">Visit website ↗</a>':'')+
+    '</div></div>';
+  }
+
+  COMPANIES.forEach(function(x,i){
+    if (typeof x.lat!=="number"||typeof x.lng!=="number") return;
+    var m=L.marker([x.lat,x.lng],{icon:pinIcon(x.cat),title:x.name});
+    m.on("click",function(){
+      if(isPhone()){ map.closePopup(); openSheet(x); }
+      else { m.bindPopup(cardHTML(x),{maxWidth:320,minWidth:300}).openPopup(); }
+    });
+    x._i=i; markers[i]=m; cluster.addLayer(m);
+  });
+  map.addLayer(cluster);
+
+  // chips
+  var counts={}; COMPANIES.forEach(function(x){counts[x.cat]=(counts[x.cat]||0)+1;});
+  var chipsEl=document.getElementById("chips");
+  var allChip=document.createElement("button");
+  allChip.className="chip on"; allChip.dataset.cat="*";
+  allChip.innerHTML='<span class="dot" style="--c:#141a17"></span>All <span class="n">'+COMPANIES.length+'</span>';
+  chipsEl.appendChild(allChip);
+  CATS.forEach(function(c){
+    if(!counts[c.k]) return;
+    var b=document.createElement("button"); b.className="chip"; b.dataset.cat=c.k;
+    b.innerHTML='<span class="dot" style="--c:'+c.c+'"></span>'+c.k.replace(" & "," &amp; ")+' <span class="n">'+counts[c.k]+'</span>';
+    chipsEl.appendChild(b);
+  });
+  // legend
+  var legend=document.getElementById("legend");
+  legend.innerHTML=CATS.filter(function(c){return counts[c.k];}).map(function(c){return '<span><i style="background:'+c.c+'"></i>'+c.k+'</span>';}).join("");
+
+  var state={cat:"*",q:"",call:"all"}, LIMIT=300, limit=LIMIT, mapSig="";
+  function norm(s){ return (s||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,""); }
+  function match(x, ignoreCall){
+    if(!ignoreCall){
+      if(state.call==="done" && !isCalled(x)) return false;
+      if(state.call==="todo" && isCalled(x)) return false;
+    }
+    if(state.cat!=="*" && x.cat!==state.cat) return false;
+    if(!state.q) return true;
+    var hay=norm([x.name,x.town,x.county,x.addr,x.sub,x.cat].join(" "));
+    return state.q.split(/\s+/).every(function(w){return hay.indexOf(norm(w))>=0;});
+  }
+  function paint(){
+    var list=document.getElementById("list");
+    if(!shown.length){ list.innerHTML='<div class="empty">No companies match that search.<br>Try a town, county or company name.</div>'; return; }
+    var html="", upto=Math.min(shown.length,limit);
+    for(var i=0;i<upto;i++){
+      var x=shown[i]; var c=catInfo(x.cat);
+      var done=isCalled(x), when=done?fmtDate(calls[ckey(x)]):"";
+      html+='<div class="row'+(done?' called':'')+'" data-i="'+x._i+'">'+
+        '<div class="pin" style="--c:'+c.c+'">'+c.icon+'</div>'+
+        '<div class="rmain"><div class="rname">'+esc(x.name)+'</div><div class="rmeta">'+
+          (done?'<span class="cdone">✓ Called '+when+'</span> · ':'')+
+          esc(x.town||"")+(x.county?", Co. "+esc(x.county):"")+' · '+esc(x.cat)+'</div>'+
+        (x.phone?'<a class="rphone" data-ci="'+x._i+'" href="tel:'+esc(x.tel||telHref(x.phone))+'" aria-label="Call '+esc(x.name)+'">'+esc(x.phone)+'</a>':'')+
+        '</div>'+
+        '<div class="racts">'+
+          '<button class="chkbtn'+(done?' on':'')+'" data-chk="'+x._i+'" aria-pressed="'+done+'" aria-label="Mark '+esc(x.name)+' as '+(done?'not called':'called')+'" title="'+(done?'Called '+when+' — tap to undo':'Mark as called')+'">'+
+            '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>'+
+          '</button>'+
+          '<a class="iconbtn" href="'+mapsHref(x)+'" target="_blank" rel="noopener" title="Navigate to '+esc(x.name)+'" aria-label="Directions to '+esc(x.name)+'" onclick="event.stopPropagation()"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 21s7-5.6 7-11a7 7 0 1 0-14 0c0 5.4 7 11 7 11z"/><circle cx="12" cy="10" r="2.5"/></svg></a>'+
+        '</div></div>';
+    }
+    if(shown.length>upto){
+      html+='<button class="loadmore" id="loadmore">Show more · '+(shown.length-upto)+' remaining</button>';
+    }
+    list.innerHTML=html;
+  }
+
+  function render(){
+    var q=norm(state.q.trim()); state.q=q; limit=LIMIT;
+    var base=COMPANIES.filter(function(x){return match(x,true);});
+    var done=base.filter(isCalled).length;
+    document.getElementById("nAll").textContent=base.length;
+    document.getElementById("nTodo").textContent=base.length-done;
+    document.getElementById("nDone").textContent=done;
+    shown=base.filter(function(x){return match(x,false);});
+    if(state.call==="done"){
+      shown.sort(function(a,b){ return (calls[ckey(b)]||0)-(calls[ckey(a)]||0); });
+      document.getElementById("sortlabel").textContent="Recent first";
+    } else {
+      shown.sort(function(a,b){return a.name.localeCompare(b.name,"en");});
+      document.getElementById("sortlabel").textContent="A–Z";
+    }
+    document.getElementById("count").textContent=shown.length;
+    document.getElementById("mapcount").textContent=shown.length+" companies";
+    paint();
+    // only rebuild the pin layer when the visible set actually changes,
+    // so marking a company from its popup does not close the popup
+    var sig=state.cat+"|"+state.q;
+    if(state.call!=="all"){ sig+="|"+state.call+"|"+Object.keys(calls).sort().join(","); }
+    if(sig!==mapSig){
+      mapSig=sig;
+      cluster.clearLayers();
+      shown.forEach(function(x){ if(markers[x._i]) cluster.addLayer(markers[x._i]); });
+    }
+  }
+
+  function focusCompany(i){
+    var x=COMPANIES[i]; if(!x) return;
+    var m=markers[i]; if(!m) return;
+    var latlng=m.getLatLng();
+    var phone=isPhone();
+    if(phone){ document.getElementById("sidebar").classList.remove("open"); document.getElementById("app").classList.remove("aslist"); }
+    map.flyTo(latlng, Math.max(map.getZoom(),14), {duration:.7});
+    if(phone){
+      setTimeout(function(){ openSheet(x); }, 420);
+    } else {
+      setTimeout(function(){ cluster.zoomToShowLayer(m,function(){ m.bindPopup(cardHTML(x),{maxWidth:320,minWidth:300}).openPopup(); }); }, 750);
+    }
+  }
+
+  document.getElementById("list").addEventListener("click",function(e){
+    if(e.target.closest("#loadmore")){ limit+=LIMIT; paint(); return; }
+    if(e.target.closest('a[href^="tel:"]')) return; // dialling is handled at document level
+    var chk=e.target.closest(".chkbtn");
+    if(chk){
+      var r=chk.closest(".row"), cx=COMPANIES[+r.dataset.i], list=document.getElementById("list"), st=list.scrollTop;
+      setCalled(cx,!isCalled(cx)); render(); list.scrollTop=st; return;
+    }
+    var row=e.target.closest(".row"); if(!row) return;
+    document.querySelectorAll(".row.active").forEach(function(r){r.classList.remove("active");});
+    row.classList.add("active");
+    focusCompany(+row.dataset.i);
+  });
+  chipsEl.addEventListener("click",function(e){
+    var b=e.target.closest(".chip"); if(!b) return;
+    chipsEl.querySelectorAll(".chip").forEach(function(c){c.classList.remove("on");});
+    b.classList.add("on"); state.cat=b.dataset.cat; render();
+  });
+  var chL=document.getElementById("chL"), chR=document.getElementById("chR");
+  if(chL){ chL.addEventListener("click",function(){ chipsEl.scrollLeft-=170; }); }
+  if(chR){ chR.addEventListener("click",function(){ chipsEl.scrollLeft+=170; }); }
+
+  // call-status segmented filter
+  document.getElementById("seg").addEventListener("click",function(e){
+    var b=e.target.closest("button[data-call]"); if(!b) return;
+    state.call=b.dataset.call;
+    this.querySelectorAll("button[data-call]").forEach(function(x){ x.classList.toggle("on",x===b); });
+    render();
+  });
+  var q=document.getElementById("q"), q2=document.getElementById("q2");
+  function onSearch(v){ state.q=v; q.value=v; q2.value=v; document.getElementById("clearq").style.display=v?"block":"none"; render(); }
+  q.addEventListener("input",function(){ onSearch(q.value); });
+  q2.addEventListener("input",function(){ onSearch(q2.value); });
+  document.addEventListener("keydown",function(e){
+    if(e.key==="/" && !/^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName)){ e.preventDefault(); (isPhone()?q2:q).focus(); }
+    if(e.key==="Escape"){ closeSheet(); }
+  });
+  document.getElementById("clearq").addEventListener("click",function(){ onSearch(""); q.focus(); });
+
+  // mobile list overlay
+  document.getElementById("openlist").addEventListener("click",function(){
+    document.getElementById("sidebar").classList.add("open");
+  });
+  document.getElementById("closesidebar").addEventListener("click",function(){
+    document.getElementById("sidebar").classList.remove("open");
+  });
+
+  // locate
+  document.getElementById("locate").addEventListener("click",function(){
+    if(!navigator.geolocation){ alert("Location is not available in this browser."); return; }
+    this.style.opacity=.6;
+    navigator.geolocation.getCurrentPosition(function(pos){
+      document.getElementById("locate").style.opacity=1;
+      var me=L.latLng(pos.coords.latitude,pos.coords.longitude);
+      map.flyTo(me,11,{duration:.9});
+      L.circleMarker(me,{radius:7,color:"#0d5c3f",weight:3,fillColor:"#fff",fillOpacity:1}).addTo(map).bindPopup("You are here").openPopup();
+      var near=COMPANIES.map(function(x){return {x:x,d:me.distanceTo([x.lat,x.lng])};}).sort(function(a,b){return a.d-b.d;}).slice(0,5);
+      var list=document.getElementById("list");
+      list.innerHTML='<div class="listbar" style="padding:4px 8px 8px">Nearest to you</div>'+near.map(function(o){
+        var x=o.x,c=catInfo(x.cat);
+        return '<div class="row" data-i="'+x._i+'"><div class="pin" style="--c:'+c.c+'">'+c.icon+'</div><div class="rmain"><div class="rname">'+esc(x.name)+'</div><div class="rmeta">'+(o.d/1000).toFixed(1)+' km · '+esc(x.town||x.county)+'</div>'+(x.phone?'<a class="rphone" data-ci="'+x._i+'" href="tel:'+esc(x.tel||telHref(x.phone))+'">'+esc(x.phone)+'</a>':'')+'</div><div class="racts"><a class="iconbtn" href="'+mapsHref(x)+'" target="_blank" rel="noopener" aria-label="Directions to '+esc(x.name)+'"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 21s7-5.6 7-11a7 7 0 1 0-14 0c0 5.4 7 11 7 11z"/><circle cx="12" cy="10" r="2.5"/></svg></a></div></div>';
+      }).join("");
+      if(window.innerWidth<=860) document.getElementById("sidebar").classList.add("open");
+    },function(){ document.getElementById("locate").style.opacity=1; alert("Could not get your location. Check browser permissions."); },{timeout:10000});
+  });
+
+  // mark called / undo, from the popup or the mobile sheet
+  document.addEventListener("click",function(e){
+    var b=e.target.closest(".statusbtn"); if(!b) return;
+    e.preventDefault(); e.stopPropagation();
+    var x=COMPANIES[+b.dataset.i]; if(!x) return;
+    var v=!isCalled(x); setCalled(x,v);
+    syncStatusBtns(x);
+    render();
+  });
+
+  // tapping a number logs the call automatically
+  document.addEventListener("click",function(e){
+    var a=e.target.closest('a[href^="tel:"]'); if(!a) return;
+    var i=a.getAttribute("data-ci"); if(i===null) return;
+    var x=COMPANIES[+i]; if(!x || isCalled(x)) return;
+    setCalled(x,true); syncStatusBtns(x); render();
+  });
+
+  // export the companies you have called
+  document.getElementById("exportCsv").addEventListener("click",function(){
+    var keys=Object.keys(calls);
+    if(!keys.length){ alert("You have not marked any companies as called yet."); return; }
+    var out=[["Company","Category","Phone","International","Address","Town","County","Eircode","Called","Website"]];
+    keys.sort(function(a,b){return calls[b]-calls[a];}).forEach(function(k){
+      var x=byKey[k]; if(!x) return;
+      out.push([x.name,x.cat,x.phone,x.intl||"",x.addr||"",x.town||"",x.county||"",x.eircode||"",
+        new Date(calls[k]).toISOString().slice(0,10),x.web||""]);
+    });
+    var csv=out.map(function(r){return r.map(function(v){return '"'+String(v).replace(/"/g,'""')+'"';}).join(",");}).join("\r\n");
+    var blob=new Blob(["\ufeff"+csv],{type:"text/csv;charset=utf-8;"});
+    var a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download="ireland-transport-calls.csv";
+    document.body.appendChild(a); a.click(); setTimeout(function(){URL.revokeObjectURL(a.href); a.remove();},1200);
+  });
+
+  // copy international number
+  document.addEventListener("click",function(e){
+    var b=e.target.closest(".copy"); if(!b) return;
+    e.preventDefault(); e.stopPropagation();
+    var t=b.getAttribute("data-copy")||"";
+    function done(ok){ b.textContent=ok?"Copied":"Copy failed"; setTimeout(function(){ b.textContent="Copy"; },1500); }
+    function legacy(){
+      try{
+        var ta=document.createElement("textarea"); ta.value=t; ta.style.position="fixed"; ta.style.opacity="0";
+        document.body.appendChild(ta); ta.focus(); ta.select();
+        var ok=document.execCommand("copy"); document.body.removeChild(ta); done(ok);
+      }catch(err){ done(false); }
+    }
+    if(navigator.clipboard&&navigator.clipboard.writeText){
+      navigator.clipboard.writeText(t).then(function(){done(true);},legacy);
+    } else { legacy(); }
+  });
+
+  // close the mobile sheet when resizing up to desktop
+  window.addEventListener("resize",function(){ if(!isPhone()) closeSheet(); });
+
+  render();
+  if(window.innerWidth>860){ setTimeout(function(){ map.invalidateSize(); },200); }
+})();
+</script>
+</body>
+</html>
