@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Transport Ireland — Map of Irish Transport Companies</title>
-<meta name="description" content="Interactive map of 3,499 transport companies across Ireland — bus, coach, rail, ferry, taxi, courier, freight and aviation. Tap to call or get directions.">
-<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🚌</text></svg>">
+<title>Transport &amp; Haulage Ireland — Map of Irish Haulage Companies</title>
+<meta name="description" content="Interactive map of 871 haulage, freight and logistics companies across Ireland — with phone numbers, addresses and a call tracker for sourcing trucks.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🚛</text></svg>">
 <link rel="preconnect" href="https://unpkg.com">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css">
@@ -75,6 +75,7 @@
   .racts{display:flex;gap:4px;flex:0 0 auto}
   .rphone{display:inline-block;margin-top:5px;font-size:12.5px;font-weight:600;color:var(--green);text-decoration:none;font-variant-numeric:tabular-nums;letter-spacing:.01em}
   .rphone:hover{text-decoration:underline}
+  .rnote{font-size:11px;color:#8a6b3d;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .iconbtn{width:36px;height:36px;border-radius:10px;border:1px solid var(--line);background:#fff;display:grid;place-items:center;color:var(--ink);text-decoration:none;transition:.12s}
   .iconbtn:hover{background:var(--green);color:#fff;border-color:var(--green)}
   .iconbtn.call:hover{background:#1a7f4b;border-color:#1a7f4b}
@@ -126,6 +127,10 @@
   .pop .statusbtn{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;margin-top:9px;padding:10px;border-radius:11px;border:1px dashed #cfc9bc;background:#fff;font:inherit;font-size:11.5px;font-weight:600;color:#5c6660;cursor:pointer;transition:.12s}
   .pop .statusbtn:hover{border-color:var(--green);color:var(--green)}
   .pop .statusbtn.on{border-style:solid;border-color:#bfe0cd;background:#eef7f1;color:var(--green)}
+  .pop .notewrap{margin-top:10px}
+  .pop .notewrap label{display:block;font-size:9.5px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:#8b948e;margin-bottom:4px}
+  .pop .notebox{width:100%;border:1px solid var(--line);border-radius:9px;padding:8px 10px;font:inherit;font-size:12px;color:var(--ink);background:#fff;resize:vertical;min-height:54px;outline:none;display:block;line-height:1.35}
+  .pop .notebox:focus{border-color:var(--green);box-shadow:0 0 0 3px rgba(13,92,63,.1)}
   /* ---------- mobile call sheet ---------- */
   .sheet{display:none;position:fixed;left:0;right:0;bottom:0;z-index:1200;background:var(--card);border-radius:20px 20px 0 0;
     box-shadow:0 -14px 44px rgba(10,30,22,.28);transform:translateY(112%);transition:transform .3s cubic-bezier(.2,.85,.25,1);
@@ -161,9 +166,9 @@
   <aside id="sidebar">
     <button id="closesidebar" aria-label="Close list">×</button>
     <div class="brand">
-      <div class="eyebrow"><span class="flag"></span> Transport Ireland</div>
-      <h1>The transport map of Ireland</h1>
-      <div class="sub" id="subline">Bus, coach, rail, ferry, taxi, courier &amp; freight companies</div>
+      <div class="eyebrow"><span class="flag"></span> Transport &amp; Haulage Ireland</div>
+      <h1>The haulage map of Ireland</h1>
+      <div class="sub" id="subline">Haulage, freight, logistics &amp; shipping companies</div>
     </div>
     <div class="searchwrap">
       <div class="search">
@@ -180,7 +185,7 @@
     </div>
     <div class="listbar"><span><b id="count">0</b> companies shown</span><span id="sortlabel">A–Z</span></div>
     <div class="list" id="list"></div>
-    <div class="foot"><b>3,499 companies</b> · Bus, coach, rail, ferry, taxi, courier, freight &amp; aviation.<br>Sources: Golden Pages listings, gov.ie Free Travel Scheme operators, operator websites. Details can change — confirm before travelling.<br><button class="exportlink" id="exportCsv">Export called list (.csv)</button></div>
+    <div class="foot"><b id="footcount">871</b> haulage, freight &amp; logistics companies.<br>Sources: Golden Pages listings, operator websites. Pins show the town/area — Directions carries the full address. Details change — confirm before buying.<br><button class="exportlink" id="exportCsv">Export called list (.csv)</button></div>
   </aside>
 
   <main>
@@ -217,14 +222,10 @@
   if (typeof COMPANIES === "undefined") { document.getElementById("map").innerHTML = "<p style='padding:30px;font:14px Inter,sans-serif'>data.js not found — run the build script first.</p>"; return; }
 
   var CATS = [
-    {k:"Bus & Coach", c:"#0d5c3f", icon:"🚌"},
-    {k:"Rail & Tram", c:"#5b4b8a", icon:"🚆"},
-    {k:"Ferry", c:"#1d6fa5", icon:"⛴️"},
-    {k:"Taxi", c:"#c98a00", icon:"🚕"},
-    {k:"Chauffeur & Limousine", c:"#8a6d3b", icon:"🚗"},
-    {k:"Courier & Parcel", c:"#b03a48", icon:"📦"},
-    {k:"Freight & Logistics", c:"#8a5a2b", icon:"🚛"},
-    {k:"Airport & Airline", c:"#2b7d8c", icon:"✈️"}
+    {k:"Haulage", c:"#0d5c3f", icon:"🚛"},
+    {k:"Freight Forwarding", c:"#1d6fa5", icon:"📦"},
+    {k:"Logistics & 3PL", c:"#8a5a2b", icon:"🏭"},
+    {k:"Shipping & Ports", c:"#2b7d8c", icon:"⛴️"}
   ];
   var CATMAP = {}; CATS.forEach(function(c){ CATMAP[c.k]=c; });
   function catInfo(k){ return CATMAP[k] || {k:k,c:"#0d5c3f",icon:"•"}; }
@@ -263,6 +264,15 @@
     });
   }
   var byKey={}; COMPANIES.forEach(function(x){ byKey[ckey(x)]=x; });
+  // ---- per-company notes (truck model, price, who to ask) ----
+  var NOTES="ti_notes_v1";
+  var notes=(function(){ try{ return JSON.parse(localStorage.getItem(NOTES)||"{}")||{}; }catch(e){ return {}; } })();
+  function getNote(x){ return notes[ckey(x)]||""; }
+  function setNote(x,v){
+    var k=ckey(x);
+    if(v && v.trim()){ notes[k]=v; } else { delete notes[k]; }
+    try{ localStorage.setItem(NOTES, JSON.stringify(notes)); }catch(e){}
+  }
   function isPhone(){ return window.matchMedia("(max-width:860px)").matches; }
   var sheet=document.getElementById("sheet");
   function openSheet(x){
@@ -326,6 +336,9 @@
       '<button class="statusbtn'+(isCalled(x)?' on':'')+'" data-i="'+x._i+'" aria-pressed="'+isCalled(x)+'">'+
         (isCalled(x)?'✓ Called '+fmtDate(calls[ckey(x)])+' · tap to undo':'Mark as called')+
       '</button>'+
+      '<div class="notewrap"><label for="note'+x._i+'">Notes — model, year, price</label>'+
+        '<textarea id="note'+x._i+'" class="notebox" data-i="'+x._i+'" rows="2" placeholder="e.g. 2× Scania R450 2019, 480k km, asking €52k — ask for John">'+esc(getNote(x))+'</textarea>'+
+      '</div>'+
       (x.intl?'<div class="intl">From abroad <b>'+esc(x.intl)+'</b><button class="copy" data-copy="'+esc(x.intl)+'">Copy</button></div>':'')+
       (x.web?'<a class="web" href="'+esc(x.web)+'" target="_blank" rel="noopener">Visit website ↗</a>':'')+
     '</div></div>';
@@ -360,7 +373,7 @@
   legend.innerHTML=CATS.filter(function(c){return counts[c.k];}).map(function(c){return '<span><i style="background:'+c.c+'"></i>'+c.k+'</span>';}).join("");
 
   var state={cat:"*",q:"",call:"all"}, LIMIT=300, limit=LIMIT, mapSig="";
-  function norm(s){ return (s||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,""); }
+  function norm(s){ return (s||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/['’]/g,"").replace(/&/g," and ").replace(/[^a-z0-9\s]/g," ").replace(/\s+/g," ").trim(); }
   function match(x, ignoreCall){
     if(!ignoreCall){
       if(state.call==="done" && !isCalled(x)) return false;
@@ -368,7 +381,7 @@
     }
     if(state.cat!=="*" && x.cat!==state.cat) return false;
     if(!state.q) return true;
-    var hay=norm([x.name,x.town,x.county,x.addr,x.sub,x.cat].join(" "));
+    var hay=norm([x.name,x.town,x.county,x.addr,x.sub,x.cat,getNote(x)].join(" "));
     return state.q.split(/\s+/).every(function(w){return hay.indexOf(norm(w))>=0;});
   }
   function paint(){
@@ -384,6 +397,7 @@
           (done?'<span class="cdone">✓ Called '+when+'</span> · ':'')+
           esc(x.town||"")+(x.county?", Co. "+esc(x.county):"")+' · '+esc(x.cat)+'</div>'+
         (x.phone?'<a class="rphone" data-ci="'+x._i+'" href="tel:'+esc(x.tel||telHref(x.phone))+'" aria-label="Call '+esc(x.name)+'">'+esc(x.phone)+'</a>':'')+
+        (getNote(x)?'<div class="rnote" title="'+esc(getNote(x))+'">📝 '+esc(getNote(x))+'</div>':'')+
         '</div>'+
         '<div class="racts">'+
           '<button class="chkbtn'+(done?' on':'')+'" data-chk="'+x._i+'" aria-pressed="'+done+'" aria-label="Mark '+esc(x.name)+' as '+(done?'not called':'called')+'" title="'+(done?'Called '+when+' — tap to undo':'Mark as called')+'">'+
@@ -410,7 +424,16 @@
       shown.sort(function(a,b){ return (calls[ckey(b)]||0)-(calls[ckey(a)]||0); });
       document.getElementById("sortlabel").textContent="Recent first";
     } else {
-      shown.sort(function(a,b){return a.name.localeCompare(b.name,"en");});
+      var qn=state.q;
+      function rank(x){
+        if(!qn) return 0;
+        var n=norm(x.name);
+        if(n===qn) return 0;
+        if(n.indexOf(qn)===0) return 1;
+        if(n.indexOf(qn)>=0) return 2;
+        return 3;
+      }
+      shown.sort(function(a,b){ var d=rank(a)-rank(b); return d||a.name.localeCompare(b.name,"en"); });
       document.getElementById("sortlabel").textContent="A–Z";
     }
     document.getElementById("count").textContent=shown.length;
@@ -525,15 +548,33 @@
     setCalled(x,true); syncStatusBtns(x); render();
   });
 
+  // per-company notes: save while typing (debounced) and refresh rows on blur
+  var noteTimer=null;
+  document.addEventListener("input",function(e){
+    var t=e.target.closest(".notebox"); if(!t) return;
+    var x=COMPANIES[+t.dataset.i]; if(!x) return;
+    var v=t.value;
+    clearTimeout(noteTimer);
+    noteTimer=setTimeout(function(){ setNote(x,v); },400);
+  });
+  document.addEventListener("change",function(e){
+    var t=e.target.closest(".notebox"); if(!t) return;
+    var x=COMPANIES[+t.dataset.i]; if(!x) return;
+    setNote(x,t.value);
+    var list=document.getElementById("list"), st=list.scrollTop;
+    render(); list.scrollTop=st;
+  });
+
   // export the companies you have called
   document.getElementById("exportCsv").addEventListener("click",function(){
     var keys=Object.keys(calls);
-    if(!keys.length){ alert("You have not marked any companies as called yet."); return; }
-    var out=[["Company","Category","Phone","International","Address","Town","County","Eircode","Called","Website"]];
-    keys.sort(function(a,b){return calls[b]-calls[a];}).forEach(function(k){
+    Object.keys(notes).forEach(function(k){ if(keys.indexOf(k)<0) keys.push(k); });
+    if(!keys.length){ alert("Nothing to export yet — mark a company as called or add a note first."); return; }
+    var out=[["Company","Category","Phone","International","Address","Town","County","Eircode","Called","Notes","Website"]];
+    keys.sort(function(a,b){return (calls[b]||0)-(calls[a]||0);}).forEach(function(k){
       var x=byKey[k]; if(!x) return;
       out.push([x.name,x.cat,x.phone,x.intl||"",x.addr||"",x.town||"",x.county||"",x.eircode||"",
-        new Date(calls[k]).toISOString().slice(0,10),x.web||""]);
+        calls[k]?new Date(calls[k]).toISOString().slice(0,10):"",getNote(x),x.web||""]);
     });
     var csv=out.map(function(r){return r.map(function(v){return '"'+String(v).replace(/"/g,'""')+'"';}).join(",");}).join("\r\n");
     var blob=new Blob(["\ufeff"+csv],{type:"text/csv;charset=utf-8;"});
@@ -562,6 +603,7 @@
   // close the mobile sheet when resizing up to desktop
   window.addEventListener("resize",function(){ if(!isPhone()) closeSheet(); });
 
+  document.getElementById("footcount").textContent=COMPANIES.length;
   render();
   if(window.innerWidth>860){ setTimeout(function(){ map.invalidateSize(); },200); }
 })();
